@@ -1,0 +1,45 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+wheels/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Linting
+.ruff_cache/
+
+# Data and run outputs (the dataset is on Hugging Face; runs, scores and reviews stay local)
+data/
+output/
+runs*/
+scores*/
+review*/
+*.jsonl
+
+# macOS
+.DS_Store
+
+# Secrets (never commit)
+.env
+.mcp.json

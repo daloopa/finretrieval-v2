@@ -1,0 +1,50 @@
+# List prices used to cost each answer (USD per million tokens, Standard tier, prompts under
+# 272K tokens; the harness stays far below). The harness prices an answer from these when the
+# provider doesn't report cost itself. OpenRouter models (Gemini 4 Argon, Gemini 3.8 Flash,
+# DeepSeek V4 Pro, DeepSeek V4.1 Flash) report their own cost, so need no entry.
+#
+# Cache writes: Anthropic's 5-minute write (the harness's prompt caching); OpenAI's cache write.
+# Prices as checked on Nov 11, 2026 on the providers' own pages:
+#   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+#     (Opus 5.5 and Sonnet 5.5 cache hits are 0.05x input, not the usual 0.1x)
+#   OpenAI:    https://developers.openai.com/api/docs/models/gpt-6.1-sol
+#              https://developers.openai.com/api/docs/models/gpt-6-luna
+models:
+  opus-5.5:
+    provider: anthropic
+    family: claude
+    launch_date: 2026-09-22
+    display_name: Claude Opus 5.5
+    input_price_per_mtok: 4.0
+    output_price_per_mtok: 20.0
+    cache_read_price_per_mtok: 0.20
+    cache_write_price_per_mtok: 5.0
+  sonnet-5.5:
+    provider: anthropic
+    family: claude
+    launch_date: 2026-09-28
+    display_name: Claude Sonnet 5.5
+    input_price_per_mtok: 2.0
+    output_price_per_mtok: 10.0
+    cache_read_price_per_mtok: 0.10
+    cache_write_price_per_mtok: 2.50
+  gpt-6.1-sol:
+    provider: openai
+    family: gpt
+    launch_date: 2026-09-29
+    display_name: GPT-6.1 Sol
+    input_price_per_mtok: 2.0
+    output_price_per_mtok: 10.0
+    cache_read_price_per_mtok: 0.10
+    cache_write_price_per_mtok: 2.50
+  # also the web-search tool's fixed search model: needed BEFORE the runs, because each search
+  # call's cost is priced from this entry while the run is going
+  gpt-6-luna:
+    provider: openai
+    family: gpt
+    launch_date: 2026-09-22
+    display_name: GPT-6 Luna
+    input_price_per_mtok: 0.10
+    output_price_per_mtok: 0.50
+    cache_read_price_per_mtok: 0.01
+    cache_write_price_per_mtok: 0.125

@@ -1,0 +1,288 @@
+# FinRetrieval v2 study settings (design of record, with the README).
+# Every design choice the code reads lives here, so a design change is an edit to this file,
+# not to code. settings.py validates it and prints a hash; record that hash with each draw and
+# in the pre-registration. Dates in comments are when the choice was decided.
+
+[study]
+name = "FinRetrieval v2"
+settings_version = "2026-11-14"
+
+# ------------------------------------------------------------------------------------------
+# Question bank (Nov 9, Nov 10; Nov 13: a fifth type, cross-company values, 5 x 100)
+# ------------------------------------------------------------------------------------------
+[bank]
+types = ["single_value", "period_snapshot", "time_series", "computation", "cross_company"]
+questions_per_type = 100
+us_per_type = 50                  # 50 US / 50 non-US
+snapshot_size = 5                 # values in a period snapshot
+series_length = 5                 # consecutive periods in a time series
+categories = [                    # labels as in question sets 52-60
+  "income_statement_performance",
+  "balance_sheet",
+  "cash_flow",
+  "operational_kpis",
+  "segments_geography",
+  "guidance_outlook",
+]
+
+[pilot]
+questions_per_type = 10           # 50 per pilot sample (Nov 13: three samples drawn from the 500)
+us_per_type = 5
+
+# ------------------------------------------------------------------------------------------
+# Cross-company values (decided Nov 13, decisions A-F): one line item for five companies, each
+# for its own fiscal year ending in the same calendar year. An anchor company is drawn as in the
+# other types; four peers at random from the same sector and region with a published value for
+# that line item and year. Line items matched by name (no standardized mapping in the database);
+# a repeated series name is used only where all its copies agree. Each company at most once in
+# this type (anchor or peer). Reported values only, in each company's own currency.
+# ------------------------------------------------------------------------------------------
+[cross_company]
+companies = 5
+categories = ["income_statement_performance", "balance_sheet", "cash_flow"]
+line_items = [                    # Nov 13: diluted EPS dropped (share/ADS, cents/currency, continuing ops)
+  "revenue", "gross_profit", "operating_income", "net_income",
+  "total_assets", "total_equity", "cash",
+  "operating_cash_flow", "capex",
+]
+fiscal_years_only = true
+max_peer_candidates = 60          # peers tried per question before the anchor is redrawn
+
+# ------------------------------------------------------------------------------------------
+# Population and periods (Nov 9, Nov 10)
+# ------------------------------------------------------------------------------------------
+[population]
+coverage_file = "coverage.csv"    # the companies Daloopa covers (not in this release)
+us_rule = "us_traded_or_us_hq"    # the prior code's rule, ticker test corrected
+fiscal_year_end_quota = false     # dropped Nov 10; results by year-end reported as drawn
+exclude_prior_study_points = false
+
+[periods]
+first_fiscal_year = 2015          # Daloopa's own fiscal-year label
+last_period_end = "2026-09-30"    # periods must end on or before this date
+keep_fy_and_q4_balance_copies = true
+restatement_convention = "published"   # Nov 11: the figure Daloopa publishes for each period
+
+# ------------------------------------------------------------------------------------------
+# Computations (Nov 10)
+# ------------------------------------------------------------------------------------------
+[computation]
+change_share = 0.5                # half year-on-year changes, half ratios (non-guidance categories)
+guidance = "beat_or_miss"         # actual vs midpoint of the initial range
+# Beat-or-miss eligibility (Nov 14, option A: the dry run drew SGS's "Mid-term 2027 objectives",
+# which has no actual yet). A guidance range (low/high pair at an announcement period) is drawn
+# only if all of these hold:
+guidance_announced_by = "2025-09-30"   # the announcement period ended by this date (four quarters
+                                       # before last_period_end), so the guided period has reported
+guidance_exclude_name_terms = [        # long-horizon targets; matched ignoring case, spaces and hyphens
+  "mid-term", "medium-term", "long-term", "multi-year",
+]
+guidance_max_years_ahead = 1           # a year in the name (2027, FY27) later than the announcement's
+                                       # fiscal year + 1 excludes the range at that period
+guidance_first_in_run = true           # draw only a period where the range is new: the previous period
+                                       # of the same frequency had no range or a different one
+# Option B (Nov 14): a drawn range the analyst can't key is replaced, for one of these reasons only,
+# with evidence, by the sampler's --replace (not in this release; next company in the region's seeded order not yet used
+# in the type; every other question unchanged).
+guidance_replacement_reasons = ["no_actual_yet", "not_initial_range", "withdrawn", "basis_mismatch",
+                                "announcement_screen"]
+guidance_annual_year_end_only = true
+amends_draw_settings_hash = "fb283f5a07c3bb07"
+# Named metrics drawn as a sibling branch to the fixed-list ratios, weighted sqrt(log(n+1)).
+# Remove a name here to take it off the menu.
+named_ratios = [
+  "interest_coverage", "effective_tax_rate", "return_on_equity",
+  "revenue_cagr_3y", "operating_income_cagr_3y", "net_income_cagr_3y", "diluted_eps_cagr_3y",
+  "long_term_debt_to_equity", "quick_ratio", "equity_ratio",
+  "cash_conversion", "capex_to_da", "dividends_to_ocf",
+  "segment_operating_margin",
+  "revenue_per_unit",
+]
+
+# ------------------------------------------------------------------------------------------
+# Models and runs (Nov 6)
+# ------------------------------------------------------------------------------------------
+[runs]
+# The controlled harness (finretrieval_v2.harness, HARNESS_VERSION 1.6.0), with the settings of its
+# Sept 26, 2026 benchmark run. Model ids are the harness's aliases (harness/llm_config.py maps each
+# to its provider's API model string).
+modes = ["mcp_plus_web", "web_only"]          # harness arms mcp and webonly
+runs_per_model_per_mode = 1
+first_model = "gemini-4-argon-or"            # runs inside its introductory pricing (to Nov 30)
+harness_repo = "finretrieval_v2.harness"
+harness_version = "1.6.0"
+search_backend = "openai"                    # as on Sept 26 (the orchestrator's default is tavily)
+search_depth = "basic"                       # as on Sept 26 (the orchestrator's default is deep)
+search_model = "gpt-6-luna"                  # the fixed model inside web_search (orchestrator default)
+reasoning_effort = "medium"                  # every model, fixed in the harness
+shards = 4
+max_paid_attempts = 5                        # HARNESS_MAX_ATTEMPTS
+max_total_attempts = 20                      # HARNESS_MAX_TOTAL_ATTEMPTS, the safety cap on attempts
+max_turns = 30                               # model requests per attempt (MAX_TURNS), with a final-turn
+                                             # nudge; raising it means a HARNESS_VERSION bump
+response_timeout_seconds = 1200
+mcp_fingerprint = true                       # Nov 11: no deployment freeze; every MCP-arm question records the
+                                             # server version and a fingerprint of its tool list (harness/tools/mcp.py),
+                                             # checked against the pre-run snapshot (harness_v2.py mcp-snapshot)
+
+[[runs.models]]
+name = "Opus 5.5"
+id = "opus-5.5"
+account = "Anthropic"
+
+[[runs.models]]
+name = "Sonnet 5.5"
+id = "sonnet-5.5"
+account = "Anthropic"
+
+[[runs.models]]
+name = "GPT-6.1 Sol"
+id = "gpt-6.1-sol"
+account = "OpenAI"
+
+[[runs.models]]
+name = "GPT-6 Luna"
+id = "gpt-6-luna"
+account = "OpenAI"
+
+[[runs.models]]
+name = "Gemini 3.8 Flash"
+id = "gemini-3.8-flash-or"
+account = "OpenRouter"
+
+[[runs.models]]
+name = "Gemini 4 Argon"
+id = "gemini-4-argon-or"                     # google/gemini-4-argon
+account = "OpenRouter"
+
+[[runs.models]]
+name = "DeepSeek V4.1 Flash"
+id = "deepseek-v4.1-flash-1017"              # Nov 11: what DeepSeek serves today (the Sept 26 run used V4 Flash 0731)
+account = "OpenRouter"
+
+[[runs.models]]
+name = "DeepSeek V4 Pro"
+id = "deepseek-v4-pro-0813"
+account = "OpenRouter"
+
+# ------------------------------------------------------------------------------------------
+# Answer keys (Nov 10: Daloopa's first-reported value; computation keys computed in code)
+# ------------------------------------------------------------------------------------------
+[keys]
+# How drawn values are scaled: "normalized" (base units) or "as_labelled" (the labelled unit, as
+# in the draw and the synthetic test data).
+input_values = "as_labelled"       # "normalized" or "as_labelled"
+# What a beat-or-miss question grades: the reported actual and the verdict, or the verdict only.
+beat_or_miss_graded = ["actual", "verdict"]
+decimals_percent = 2              # display rounding only; keys keep full precision
+decimals_ratio = 2
+pilot_key_check_sample = 0.10     # share of pilot values checked against filings at the gate
+
+# ------------------------------------------------------------------------------------------
+# Question drafting (the drafting code is not in this release; prior study: GPT-5.1 with a screenshot of the highlighted source cell,
+# +-10 neighbouring rows, its prompt rules; quarters phrased fiscal or calendar at random 50:50)
+# ------------------------------------------------------------------------------------------
+[drafting]
+model = "gpt-6-astra"             # Nov 11: OpenAI's flagship, outside the roster, as the prior writer
+                                  # (GPT-5.1) was; in the harness's model list
+reasoning_effort = "medium"       # for reasoning models, as for the judge
+use_screenshots = true            # a screenshot of each source cell, as in the prior study
+context_rows = 10                 # neighbouring rows from the Excel model, as in the prior study
+quarter_fiscal_share = 0.5        # quarters: fiscal or calendar wording at random, as in the prior study
+max_attempts = 3                  # rewrites when a draft fails the automatic checks
+percent_decimals = 1              # computed answers requested to this many decimals (inside the judge tolerance)
+ratio_decimals = 2
+
+# ------------------------------------------------------------------------------------------
+# Grading (Nov 9, Nov 10)
+# ------------------------------------------------------------------------------------------
+[judge]
+model = "gpt-6.1-sol"
+temperature = 0                   # sent only if the judge model accepts temperature
+reasoning_effort = "medium"       # Nov 11: sent instead for reasoning models, as in the Sept 26 run
+                                  # (GPT-6 Sol rejects temperature; confirm GPT-6.1 Sol does too)
+per_value = true                  # one verdict per value; a question is correct only if all are
+value_rel_tolerance = 0.001       # within 0.1% of the key, or at the filing's precision
+percent_abs_tolerance = 0.1       # computation results in percent: within 0.1 point
+ratio_abs_tolerance = 0.01        # computation results as plain ratios
+currency_rel_tolerance = 0.001    # computation results as currency amounts
+blank_counts_as_wrong = true      # reported apart from wrong numbers (could_extract = false)
+
+# ------------------------------------------------------------------------------------------
+# Statistics (Nov 9)
+# ------------------------------------------------------------------------------------------
+[statistics]
+# Nov 13 (a departure from the paper): both modes answer the same questions, so MCP vs web
+# comparisons are paired: McNemar's exact test (two-sided, on the questions where the modes
+# disagree) for the p-value, and a paired bootstrap (questions resampled with their pair) for the
+# 95% interval of the gap. The paper's pooled two-proportion z-test is reported beside it for
+# comparison. US vs non-US compares different questions, so it stays a two-proportion z-test.
+test = "paired"
+paired_test = "mcnemar_exact"
+paired_interval = "bootstrap"
+bootstrap_resamples = 4000        # Nov 20: the reported figures use 4,000 resamples and seed 20261116
+bootstrap_seed = 20261116         # (report_stats.py defaults); fixed, so intervals reproduce from the scores
+report_unpaired_z = true
+alpha = 0.05
+multiple_comparison_correction = "none"
+interval = 0.95
+report_cost_per_correct = true    # Nov 11: cost per question and per fully correct answer, descriptive
+report_time_per_correct = true    # Nov 11: time per question (final attempt) and per fully correct answer
+report_tokens_per_correct = true  # Nov 11: tokens per question (every paid attempt) and per fully correct answer
+headline_interval = "wald"        # the paper's normal approximation: headline rates and named comparisons
+subgroup_interval = "wilson"      # Nov 11: subgroup tables (type, category, region, year-end); the normal
+                                  # approximation under-covers near 100% and in small groups
+# Comparisons named in advance; everything else is descriptive.
+#   mcp_vs_web: one model, MCP + web vs web only, on a scope ("all" or a question type)
+#   us_vs_non_us: one model in one mode, US vs non-US questions (as in the paper)
+primary = { kind = "mcp_vs_web", model = "Opus 5.5", scope = "all" }
+secondary = [
+  { kind = "mcp_vs_web", model = "Opus 5.5", scope = "single_value" },
+  { kind = "mcp_vs_web", model = "Opus 5.5", scope = "period_snapshot" },
+  { kind = "mcp_vs_web", model = "Opus 5.5", scope = "time_series" },
+  { kind = "mcp_vs_web", model = "Opus 5.5", scope = "computation" },
+  { kind = "mcp_vs_web", model = "Opus 5.5", scope = "cross_company" },
+  { kind = "us_vs_non_us", model = "Opus 5.5", mode = "mcp_plus_web", scope = "all" },
+]
+
+# ------------------------------------------------------------------------------------------
+# Pilot gates (Nov 10; Nov 13: the too-easy gate applies to the best web-only configuration,
+# decided in review). Also reviewed in the pilot, without a numeric gate:
+# unclear wording and agents running out of turns.
+# ------------------------------------------------------------------------------------------
+[gates]
+max_wrong_key_share = 0.02        # incorrect answer keys: under 2% of values checked against filings
+min_judge_agreement = 0.98        # judge reliability: per value, both directions, against a hand check
+max_misses_from_wording_or_keys = 0.10
+max_best_web_only_multi_value_rate = 0.90   # questions too easy: the best web-only configuration at or
+                                            # below 90% accuracy on the multi-value types
+
+# Performance target (Nov 13), assessed separately from the gates: Claude (Opus 5.5) with the
+# Daloopa MCP + web at least 10 percentage points more accurate than Claude web-only.
+[pilot_target]
+model = "Opus 5.5"
+min_mcp_advantage_points = 10
+# Nov 13, decision 5: rule B. Passes when the pooled gap over the three pilot samples (150
+# questions, paired) is at least 10 points AND MCP + web is ahead of web only in each sample.
+# A near miss (e.g. a pooled 9 points) is read as consistent with 10 and reviewed, not failed.
+rule = "pooled_and_positive_in_every_sample"
+# Every pilot sample runs all 16 configurations. Only the model above decides pass/fail; any
+# other model whose pooled MCP gap is this many points or more BELOW web only is reviewed before
+# the full run (tool use, turn limits, reading MCP output), without stopping the study by itself.
+review_if_any_model_behind_points = 5
+
+# ------------------------------------------------------------------------------------------
+# Seeds (decided Nov 10; see "Seeds" in the plan)
+#   pilot: fixed, recorded before any database access.
+#   main:  from the NIST randomness beacon. At pilot sign-off a dated note in the plan records
+#          the draw-settings hash (python settings.py prints it) and so fixes the pulse time:
+#          12:00 UTC the next day. the seed script (not in this release) then computes the seed from that pulse and
+#          writes it here. Leave main = 0 until then.
+# ------------------------------------------------------------------------------------------
+[seeds]
+pilot = 20261111
+main = 30767989019381028
+[seed_rule]
+beacon = "https://beacon.nist.gov/beacon/2.0/pulse/time/"
+pulse_time_utc = "2026-11-14T16:15:00Z"
+committed_draw_settings_hash = "fb283f5a07c3bb07"
